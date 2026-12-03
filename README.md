@@ -1,4 +1,4 @@
-﻿# Polaris
+# Polaris
 
 > **Polaris**, a Estrela Polar, fica quase exatamente sobre o polo celeste norte, por isso
 > parece quase parada enquanto o resto do céu gira ao seu redor. Navegadores a usam como
@@ -17,14 +17,12 @@ por `APP_ENV` e import obrigatório do Config Server.
 
 | `APP_ENV` | Configuração consultada | Domínio público | Rede interna |
 | --- | --- | --- | --- |
-| `dev` | `http://config-server.service.internal/gateway/dev/dev` (branch `dev`) | `development.universum.api.br` | `universum-dev` |
-| `prod` | `http://config-server.service.internal/gateway/prod/prod` (branch `prod`) | `production.universum.api.br` | `universum-prod` |
+| `dev` | `http://config-server.service.internal/gateway/dev` | `development.universum.api.br` | `universum-dev` |
+| `prod` | `http://config-server.service.internal/gateway/prod` | `production.universum.api.br` | `universum-prod` |
 
 `src/main/resources/application.yaml` contém somente o bootstrap: nome `gateway`, perfil
-e endereço do Config Server. O perfil também escolhe a branch do repositório `configurations`
-(`spring.cloud.config.label`): cada ambiente tem a sua, `dev` ou `prod`. Porta, URLs do Antares e JWKS, emissor JWT, endpoints POST
-públicos, origens CORS e timeouts HTTP vêm do YAML remoto. Não há perfil padrão de produção.
-
+e endereço do Config Server. Porta, rotas, validação do JWT, origens CORS e timeouts HTTP vêm
+do Config Server. Não há perfil padrão de produção.
 Para iniciar, defina no IntelliJ ou no Environment do Dokploy:
 
 ```dotenv
@@ -38,41 +36,44 @@ estar no ambiente do processo (Environment no Dokploy ou na configuração de ex
 Defina `CONFIG_SERVER_URL` com a URL base, como `http://config-server.service.internal`
 ou `http://localhost:8888` para um servidor local.
 Não inclua `/gateway/dev/dev` ou `/gateway/prod/prod` nessa variável:
-o cliente Spring monta o caminho usando o nome da aplicação, o perfil e a label.
+o cliente Spring monta o caminho usando o nome da aplicação e o perfil.
 O hostname deve resolver e estar acessível a partir do processo/container do Polaris.
 
 O import remoto não usa `optional:`. Se o servidor estiver indisponível, a inicialização
 falha. Após alterar a configuração remota, reinicie o Polaris para recarregar os valores;
 não há atualização automática por Cloud Bus ou endpoint de refresh.
 
-## Arquivos para o repositório de secrets
+## Configuração no Config Server
 
-Cada pasta de `examples/config-repo` corresponde a uma branch do repositório `configurations`;
-copie os arquivos para a raiz da branch de mesmo nome:
+As configurações do gateway ficam no projeto do Config Server, em
+`src/main/resources/configurations`. O arquivo sem perfil é a base, com os valores de dev, e o
+arquivo `-prod` só sobrescreve o que muda em produção. Em prod, o servidor devolve os quatro
+arquivos, do mais prioritário para o menos:
 
-- branch `dev`: [gateway-dev.yaml](examples/config-repo/dev/gateway-dev.yaml) e
-  [application-dev.yaml](examples/config-repo/dev/application-dev.yaml)
-- branch `prod`: [gateway-prod.yaml](examples/config-repo/prod/gateway-prod.yaml) e
-  [application-prod.yaml](examples/config-repo/prod/application-prod.yaml)
+| Arquivo | Conteúdo |
+| --- | --- |
+| `gateway-prod.yaml` | O que muda no gateway em produção: origens CORS e o JWKS pela rede interna |
+| `application-prod.yaml` | O que muda em produção para todos os serviços: domínio da validação do JWT e endereços públicos |
+| `gateway.yaml` | Base do gateway (dev): porta, rotas, timeouts, CORS e o JWKS pela rede interna |
+| `application.yaml` | Base de todos os serviços (dev): validação do JWT (`jwk-set-uri`, `issuer-uri`, `audiences`) e endereços públicos |
 
-Eles contêm valores completos, sem depender das antigas variáveis `SERVER_PORT`,
-`IDENTITY_URL`, `JWT_JWK_SET_URI`, `AUTH_PUBLIC_POST_PATHS` e `CORS_ALLOWED_ORIGINS`.
-Os exemplos não contêm credenciais: o Polaris valida JWTs com as chaves públicas do Antares.
+Em dev, só os dois últimos existem. A linha do JWKS interno se repete em `gateway-prod.yaml`
+porque `application-prod.yaml` tem prioridade sobre `gateway.yaml`.
+[examples/config-repo](examples/config-repo) tem uma cópia desses arquivos, usada pelos testes.
+A aplicação não os carrega como fallback local. Os arquivos não contêm credenciais: o Polaris
+valida JWTs com as chaves públicas do Antares.
 
-O `issuer-uri` precisa coincidir exatamente com o emissor dos tokens do Antares em cada
-ambiente. As origens em `gateway.cors.allowed-origins` devem ser as do frontend; os arquivos
-preservam os domínios existentes. Para várias origens ou endpoints públicos, use valores
-separados por vírgula, mantendo o formato esperado pela configuração de segurança.
+O access token é validado pelo decodificador do próprio Spring Boot, a partir de
+`spring.security.oauth2.resourceserver.jwt.*`: assinatura, expiração, emissor (`issuer-uri`) e
+público (`audiences`). Os mesmos valores servem a todos os serviços que validam tokens, e o
+Antares emite os tokens com eles.
 
-Mantenha `server.port: 8080` nos dois arquivos: Compose, healthcheck da imagem e domínio
-no Dokploy usam essa porta interna. Se decidir mudar a porta, ajuste também esses itens.
-Os arquivos em `examples/config-repo` são referências para publicação no outro repositório;
-a aplicação não os carrega como fallback local.
-
+Mantenha `server.port: 8080`: Compose, healthcheck da imagem e domínio no Dokploy usam essa
+porta interna. Se decidir mudar a porta, ajuste também esses itens.
 ## Comunicação por aliases de rede
 
 O gateway e os serviços de cada ambiente devem entrar na mesma rede Docker. O gateway é o
-único que usa os aliases dos containers: cada rota aponta para o seu em `gateway-<perfil>.yaml`.
+único que usa os aliases dos containers: cada rota aponta para o seu em `gateway.yaml`.
 
 ```yaml
 gateway:
@@ -81,10 +82,11 @@ gateway:
     storage: http://storage:8080
 ```
 
-O JWKS usa `${gateway.routes.identity}/.well-known/jwks.json`.
+O JWKS usa `${gateway.routes.identity}/.well-known/jwks.json`, em `gateway.yaml` e `gateway-prod.yaml`: o gateway busca a chave
+direto no Antares, pela rede interna, em vez do endereço público comum aos demais serviços.
 
 Os serviços nunca chamam uns aos outros pelo alias: usam a URI pública de
-`universum.services.<serviço>.url`, definida no `application-<perfil>.yaml` compartilhado
+`universum.services.<serviço>.url`, definida no `application.yaml` compartilhado (e em `application-prod.yaml` para produção)
 (por exemplo `https://development.universum.api.br/storage`), para que toda chamada passe
 pelo gateway. Os mesmos valores funcionam no servidor e na máquina local.
 O alias resolve para a instância de desenvolvimento em `universum-dev` e para a instância
@@ -100,7 +102,7 @@ docker network create universum-dev
 docker network create universum-prod
 ```
 
-1. Publique `gateway-dev.yaml` na branch `dev` e `gateway-prod.yaml` na branch `prod` do repositório `configurations` antes do deploy.
+1. Publique as mudanças de configuração no Config Server antes do deploy do gateway.
 2. Crie uma aplicação Docker Compose do Polaris por ambiente usando [compose.yaml](compose.yaml).
 3. Defina `APP_ENV=dev` ou `APP_ENV=prod` e `CONFIG_SERVER_URL=http://config-server.service.internal`
    no Environment e remova as antigas variáveis de configuração do gateway.
@@ -125,8 +127,8 @@ No PowerShell, defina `$env:APP_ENV='prod'` antes do segundo comando.
 ## Rotas e autenticação
 
 O Polaris encaminha `/api/v1/auth/**`, `/api/v1/users/**` e `/.well-known/jwks.json`
-ao Antares. Os endpoints POST públicos vêm de `gateway.security.public-post-paths`.
-As demais rotas de API exigem JWT válido, com assinatura, expiração e emissor do ambiente.
+ao Antares. Os endpoints POST públicos (login, refresh e logout) ficam fixos em `SecurityConfig`.
+As demais rotas de API exigem JWT válido, com assinatura, expiração, emissor e público do ambiente.
 `GET /actuator/health` é público; os demais caminhos do Actuator são bloqueados.
 
 Login, refresh e logout podem ser encaminhados mesmo com um access token expirado.
@@ -142,7 +144,7 @@ docker build -t universum/polaris:validation .
 
 No Windows, use `mvnw.cmd` para os comandos Maven.
 Os testes de configuração usam um servidor HTTP local com o contrato do Config Server,
-servindo os YAMLs de `examples/config-repo/{dev,prod}` como as branches de mesmo nome, e verificam a seleção de ambiente e a
+servindo os YAMLs de `examples/config-repo` na mesma ordem do servidor real, e verificam a seleção de ambiente e a
 falha quando o servidor está indisponível. Os testes de rotas usam configuração isolada,
 um upstream HTTP de teste e JWTs reais. Não dependem do Config Server ou Antares externos.
 

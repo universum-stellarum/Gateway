@@ -29,8 +29,9 @@ class DeploymentProfilesTests {
                         assertThat(environment.getProperty("spring.security.oauth2.resourceserver.jwt.jwk-set-uri"))
                                 .isEqualTo("http://identity:8080/.well-known/jwks.json");
                         assertThat(environment.getProperty("gateway.cors.allowed-origins")).isEqualTo(issuer);
-                        assertThat(environment.getProperty("gateway.security.public-post-paths"))
-                                .isEqualTo("/identity/api/v1/auth/login,/identity/api/v1/auth/refresh,/identity/api/v1/auth/logout");
+                        assertThat(environment.getProperty("spring.security.oauth2.resourceserver.jwt.audiences"))
+                                .isEqualTo("universum-api");
+                        assertThat(environment.containsProperty("gateway.security.public-post-paths")).isFalse();
                         assertThat(environment.getProperty("spring.cloud.gateway.server.webflux.httpclient.connect-timeout"))
                                 .isEqualTo("3000");
                         assertThat(environment.getProperty("spring.cloud.gateway.server.webflux.httpclient.response-timeout"))

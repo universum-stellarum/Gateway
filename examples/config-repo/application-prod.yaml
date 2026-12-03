@@ -1,6 +1,12 @@
-# Endereços dos microsserviços, sempre pela URI pública: toda chamada entre serviços passa pelo
-# gateway (autenticação, logs, CORS). Os mesmos valores funcionam no servidor e na máquina local.
-# Cada serviço fica sob o próprio prefixo; só o JWKS do identity fica na raiz (/.well-known/jwks.json).
+# Só o que muda em produção; o resto vem de application.yaml.
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: "https://production.universum.api.br/.well-known/jwks.json"
+          issuer-uri: "https://production.universum.api.br"
+
 universum:
   services:
     identity:

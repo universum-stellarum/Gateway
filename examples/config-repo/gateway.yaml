@@ -1,3 +1,4 @@
+# Base do gateway, com os valores de dev. gateway-prod.yaml sobrescreve o que muda em produção.
 server:
   port: 8080
 
@@ -6,7 +7,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          issuer-uri: https://development.universum.api.br
+          # Sobrescreve o valor de application.yaml: o gateway busca a chave direto no identity, pela rede interna.
           jwk-set-uri: ${gateway.routes.identity}/.well-known/jwks.json
   cloud:
     gateway:
@@ -24,8 +25,5 @@ gateway:
     storage: http://storage:8080
     notification: http://notification:8080
     finance: http://finance:8080
-  security:
-    public-post-paths: /identity/api/v1/auth/login,/identity/api/v1/auth/refresh,/identity/api/v1/auth/logout
-    jwt-audience: universum-api
   cors:
     allowed-origins: https://development.universum.api.br
