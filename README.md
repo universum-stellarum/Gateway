@@ -46,19 +46,19 @@ não há atualização automática por Cloud Bus ou endpoint de refresh.
 ## Configuração no Config Server
 
 As configurações do gateway ficam no projeto do Config Server, em
-`src/main/resources/configurations`. O arquivo sem perfil é a base, com os valores de dev, e o
-arquivo `-prod` só sobrescreve o que muda em produção. Em prod, o servidor devolve os quatro
-arquivos, do mais prioritário para o menos:
+`src/main/resources/configurations`. O arquivo sem perfil tem o que é igual nos dois ambientes, e
+o arquivo `-dev` ou `-prod` tem o que muda em cada um. O servidor devolve quatro arquivos, do mais
+prioritário para o menos, e cada ambiente recebe só os próprios valores:
 
 | Arquivo | Conteúdo |
 | --- | --- |
-| `gateway-prod.yaml` | O que muda no gateway em produção: origens CORS e o JWKS pela rede interna |
-| `application-prod.yaml` | O que muda em produção para todos os serviços: domínio da validação do JWT e endereços públicos |
-| `gateway.yaml` | Base do gateway (dev): porta, rotas, timeouts, CORS e o JWKS pela rede interna |
-| `application.yaml` | Base de todos os serviços (dev): validação do JWT (`jwk-set-uri`, `issuer-uri`, `audiences`) e endereços públicos |
+| `gateway-<perfil>.yaml` | O que muda no gateway por ambiente: origens CORS e o JWKS pela rede interna |
+| `application-<perfil>.yaml` | O que muda por ambiente para todos os serviços: domínio da validação do JWT (`jwk-set-uri`, `issuer-uri`) e endereços públicos |
+| `gateway.yaml` | Comum ao gateway: porta, rotas e timeouts |
+| `application.yaml` | Comum a todos os serviços: público dos tokens (`audiences`) |
 
-Em dev, só os dois últimos existem. A linha do JWKS interno se repete em `gateway-prod.yaml`
-porque `application-prod.yaml` tem prioridade sobre `gateway.yaml`.
+O JWKS interno fica em `gateway-<perfil>.yaml`, e não em `gateway.yaml`, porque
+`application-<perfil>.yaml` tem prioridade sobre `gateway.yaml`.
 [examples/config-repo](examples/config-repo) tem uma cópia desses arquivos, usada pelos testes.
 A aplicação não os carrega como fallback local. Os arquivos não contêm credenciais: o Polaris
 valida JWTs com as chaves públicas do Antares.
@@ -82,11 +82,11 @@ gateway:
     storage: http://storage:8080
 ```
 
-O JWKS usa `${gateway.routes.identity}/.well-known/jwks.json`, em `gateway.yaml` e `gateway-prod.yaml`: o gateway busca a chave
+O JWKS usa `${gateway.routes.identity}/.well-known/jwks.json`, em `gateway-dev.yaml` e `gateway-prod.yaml`: o gateway busca a chave
 direto no Antares, pela rede interna, em vez do endereço público comum aos demais serviços.
 
 Os serviços nunca chamam uns aos outros pelo alias: usam a URI pública de
-`universum.services.<serviço>.url`, definida no `application.yaml` compartilhado (e em `application-prod.yaml` para produção)
+`universum.services.<serviço>.url`, definida em `application-dev.yaml` e `application-prod.yaml`
 (por exemplo `https://development.universum.api.br/storage`), para que toda chamada passe
 pelo gateway. Os mesmos valores funcionam no servidor e na máquina local.
 O alias resolve para a instância de desenvolvimento em `universum-dev` e para a instância

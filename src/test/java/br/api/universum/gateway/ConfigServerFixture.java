@@ -22,7 +22,7 @@ final class ConfigServerFixture implements AutoCloseable {
 
     ConfigServerFixture() throws IOException {
         // Como o Config Server real: os mesmos arquivos de configurations/, e a resposta traz os que existem, por
-        // prioridade: gateway-<perfil>, application-<perfil>, gateway e application (a base, com os valores de dev).
+        // prioridade: gateway-<perfil>, application-<perfil>, gateway e application (o que é comum aos dois ambientes).
         Map<String, List<Map<String, Object>>> profiles = new HashMap<>();
         for (String profile : List.of("dev", "prod")) {
             List<Map<String, Object>> sources = new ArrayList<>();
