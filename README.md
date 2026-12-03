@@ -23,7 +23,7 @@ por `APP_ENV` e import obrigatório do Config Server.
 `src/main/resources/application.yaml` contém somente o bootstrap: nome `gateway`, perfil
 e endereço do Config Server. Porta, rotas, validação do JWT, origens CORS e timeouts HTTP vêm
 do Config Server. Não há perfil padrão de produção.
-Para iniciar, defina no IntelliJ ou no Environment do Dokploy:
+Para iniciar, defina no IntelliJ ou nas variáveis de ambiente do deploy:
 
 ```dotenv
 APP_ENV=dev
@@ -31,7 +31,7 @@ CONFIG_SERVER_URL=http://config-server.service.internal
 ```
 
 Para produção, use `APP_ENV=prod`. A aplicação não lê arquivos `.env`: as variáveis precisam
-estar no ambiente do processo (Environment no Dokploy ou na configuração de execução do IntelliJ).
+estar no ambiente do processo (variáveis de ambiente do deploy ou configuração de execução do IntelliJ).
 
 Defina `CONFIG_SERVER_URL` com a URL base, como `http://config-server.service.internal`
 ou `http://localhost:8888` para um servidor local.
@@ -68,7 +68,7 @@ O access token é validado pelo decodificador do próprio Spring Boot, a partir 
 público (`audiences`). Os mesmos valores servem a todos os serviços que validam tokens, e o
 Antares emite os tokens com eles.
 
-Mantenha `server.port: 8080`: Compose, healthcheck da imagem e domínio no Dokploy usam essa
+Mantenha `server.port: 8080`: Compose, healthcheck da imagem e o domínio do ambiente usam essa
 porta interna. Se decidir mudar a porta, ajuste também esses itens.
 ## Comunicação por aliases de rede
 
@@ -91,9 +91,9 @@ Os serviços nunca chamam uns aos outros pelo alias: usam a URI pública de
 pelo gateway. Os mesmos valores funcionam no servidor e na máquina local.
 O alias resolve para a instância de desenvolvimento em `universum-dev` e para a instância
 de produção em `universum-prod`. Mantenha cada instância somente na rede do seu ambiente.
-Os nomes de containers gerados pelo Dokploy podem mudar; as URLs usam o alias estável.
+Os nomes de containers gerados no deploy podem mudar; as URLs usam o alias estável.
 
-## Dokploy
+## Deploy
 
 Crie as redes compartilhadas uma vez no servidor, caso ainda não existam:
 
@@ -103,17 +103,17 @@ docker network create universum-prod
 ```
 
 1. Publique as mudanças de configuração no Config Server antes do deploy do gateway.
-2. Crie uma aplicação Docker Compose do Polaris por ambiente usando [compose.yaml](compose.yaml).
+2. Crie um deploy Docker Compose do Polaris por ambiente usando [compose.yaml](compose.yaml).
 3. Defina `APP_ENV=dev` ou `APP_ENV=prod` e `CONFIG_SERVER_URL=http://config-server.service.internal`
-   no Environment e remova as antigas variáveis de configuração do gateway.
+   nas variáveis de ambiente e remova as antigas variáveis de configuração do gateway.
 4. Configure o domínio do ambiente no serviço `polaris`, porta `8080`, com HTTPS.
-5. Confira no Preview Compose a rede `universum-dev` ou `universum-prod`, o alias `antares`
+5. Confira no compose final a rede `universum-dev` ou `universum-prod`, o alias `antares`
    no serviço de identidade e o acesso ao hostname `config-server.service.internal`.
 6. Faça o deploy e confira `/actuator/health` pelo domínio do ambiente.
 
-O Dokploy gerencia a rede de ingresso do Traefik e pode adicionar uma rede própria.
-Ela pode coexistir com a rede `universum-*` usada na comunicação entre serviços.
-O Compose não fixa o nome da rede do Traefik nem publica a porta no host.
+O proxy de entrada pode adicionar uma rede própria ao serviço. Ela coexiste com a rede
+`universum-*` usada na comunicação entre serviços. O Compose não fixa o nome dessa rede nem
+publica a porta no host.
 
 É possível validar o Compose sem iniciar serviços:
 
