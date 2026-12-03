@@ -1,0 +1,8 @@
+# Comum a todos os serviços nos dois ambientes. O que muda por ambiente fica em application-dev.yaml
+# e application-prod.yaml, e cada ambiente recebe só os próprios valores.
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          audiences: "universum-api"

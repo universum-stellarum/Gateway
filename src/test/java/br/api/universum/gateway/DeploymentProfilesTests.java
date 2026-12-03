@@ -20,19 +20,24 @@ class DeploymentProfilesTests {
                         assertThat(environment.getProperty("server.port")).isEqualTo("8080");
                         assertThat(environment.getProperty("spring.security.oauth2.resourceserver.jwt.issuer-uri"))
                                 .isEqualTo(issuer);
-                        assertThat(environment.getProperty("universum.services.identity.service"))
+                        assertThat(environment.getProperty("gateway.routes.identity"))
                                 .isEqualTo("http://identity:8080");
+                        assertThat(environment.getProperty("universum.services.identity.url"))
+                                .isEqualTo(issuer + "/identity");
+                        assertThat(environment.getProperty("universum.services.storage.url"))
+                                .isEqualTo(issuer + "/storage");
                         assertThat(environment.getProperty("spring.security.oauth2.resourceserver.jwt.jwk-set-uri"))
                                 .isEqualTo("http://identity:8080/.well-known/jwks.json");
                         assertThat(environment.getProperty("gateway.cors.allowed-origins")).isEqualTo(issuer);
-                        assertThat(environment.getProperty("gateway.security.public-post-paths"))
-                                .isEqualTo("/identity/api/v1/auth/login,/identity/api/v1/auth/refresh,/identity/api/v1/auth/logout");
+                        assertThat(environment.getProperty("spring.security.oauth2.resourceserver.jwt.audiences"))
+                                .isEqualTo("universum-api");
+                        assertThat(environment.containsProperty("gateway.security.public-post-paths")).isFalse();
                         assertThat(environment.getProperty("spring.cloud.gateway.server.webflux.httpclient.connect-timeout"))
                                 .isEqualTo("3000");
                         assertThat(environment.getProperty("spring.cloud.gateway.server.webflux.httpclient.response-timeout"))
                                 .isEqualTo("10s");
                     }));
-            assertThat(server.requests()).contains("/gateway/dev", "/gateway/prod");
+            assertThat(server.requests()).contains("/gateway/dev/dev", "/gateway/prod/prod");
             assertThat(server.requests()).allMatch(path -> path.startsWith("/gateway/"));
         }
     }

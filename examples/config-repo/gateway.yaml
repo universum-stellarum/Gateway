@@ -1,0 +1,21 @@
+# Comum ao gateway nos dois ambientes; o que muda fica em gateway-dev.yaml e gateway-prod.yaml.
+server:
+  port: 8080
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 10s
+
+gateway:
+  # Destino de cada rota: alias do container na rede Docker do ambiente. Só o gateway usa esses
+  # endereços; os serviços chamam uns aos outros por universum.services.*.url (URI pública).
+  routes:
+    identity: http://identity:8080
+    storage: http://storage:8080
+    notification: http://notification:8080
+    finance: http://finance:8080
