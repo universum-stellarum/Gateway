@@ -27,24 +27,44 @@ import static org.springframework.security.config.Customizer.withDefaults;
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
-    private static final String[] PUBLIC_AUTHENTICATION_POSTS = {
+    private static final String[] PUBLIC_POSTS = {
             "/identity/api/v1/auth/login",
             "/identity/api/v1/auth/refresh",
             "/identity/api/v1/auth/logout"
     };
 
-    /** Rotas públicas (login, refresh, logout, JWKS): passam sem validar token nenhum. */
+    private static final String[] PUBLIC_GETS = {
+            "/.well-known/jwks.json",
+            "/identity/amiworking",
+            "/actuator/health/**"
+    };
+
+    private static final String[] BLOCKED_PATHS = {
+            "/actuator/**",
+            "/identity/actuator/**"
+    };
+
+    /**
+     * Rotas públicas (login, refresh, logout, JWKS): passam sem validar token nenhum.
+     */
     @Bean
     @Order(1)
-    public SecurityWebFilterChain authenticationSecurityWebFilterChain(ServerHttpSecurity http) {
-        // Login and refresh must work even when the client sends an expired access token.
+    public SecurityWebFilterChain publicSecurityWebFilterChain(ServerHttpSecurity http) {
         return statelessApi(http)
                 .securityMatcher(new OrServerWebExchangeMatcher(
-                        ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, PUBLIC_AUTHENTICATION_POSTS),
-                        ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/.well-known/jwks.json", "/identity/amiworking")))
+                        ServerWebExchangeMatchers.pathMatchers(
+                                HttpMethod.POST,
+                                PUBLIC_POSTS
+                        ),
+                        ServerWebExchangeMatchers.pathMatchers(
+                                HttpMethod.GET,
+                                PUBLIC_GETS
+                        )
+                ))
                 .authorizeExchange(exchange -> exchange.anyExchange().permitAll())
                 .build();
     }
+
 
     /**
      * Todo o resto exige um access token válido; o actuator, fora o health, fica fechado.
@@ -54,13 +74,11 @@ public class SecurityConfig {
      */
     @Bean
     @Order(2)
-    public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+    public SecurityWebFilterChain privateSecurityWebFilterChain(ServerHttpSecurity http) {
         return statelessApi(http)
                 .authorizeExchange(exchange -> exchange
-                        .pathMatchers(HttpMethod.GET, "/actuator/health").permitAll()
-                        .pathMatchers("/actuator/**").denyAll()
-                        .anyExchange().authenticated()
-                )
+                        .pathMatchers(BLOCKED_PATHS).denyAll()
+                        .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(withDefaults()))
                 .build();
     }
