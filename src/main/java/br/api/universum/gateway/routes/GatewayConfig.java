@@ -17,31 +17,19 @@ public class GatewayConfig {
             @Value("${gateway.routes.notification}") String notificationUrl,
             @Value("${gateway.routes.finance}") String financeUrl) {
         return builder.routes()
-                .route("identity", route -> route
-                        .path(
-                                "/identity/api/v1/auth/**",
-                                "/identity/api/v1/users/**",
-                                "/identity/amiworking",
-                                "/.well-known/jwks.json"
-                        )
+                .route("jwks", route -> route
+                        .path("/.well-known/jwks.json")
                         .uri(identityUrl)
                 )
-                // Serviços fictícios para estudo: /<serviço>/... vira /... no serviço de destino.
-                // Exemplo: GET /storage/files/1 chega em storage como GET /files/1.
-                .route("storage", route -> route
-                        .path("/storage/**")
+                .route("identity", route -> route
+                        .path("/identity/**")
+                        .filters(filters -> filters.stripPrefix(1))
+                        .uri(identityUrl)
+                )
+                .route("checking-account", route -> route
+                        .path("/checking-account/**")
                         .filters(filters -> filters.stripPrefix(1))
                         .uri(storageUrl)
-                )
-                .route("notification", route -> route
-                        .path("/notification/**")
-                        .filters(filters -> filters.stripPrefix(1))
-                        .uri(notificationUrl)
-                )
-                .route("finance", route -> route
-                        .path("/finance/**")
-                        .filters(filters -> filters.stripPrefix(1))
-                        .uri(financeUrl)
                 )
                 .build();
     }
